@@ -119,7 +119,10 @@
     const hargaAkhir = hitungHargaAkhir(produk);
 
     const gambar = produk.gambar
-      ? `<img src="${FOLDER_UTAMA + amankan(produk.gambar)}" alt="${amankan(produk.nama)}" class="foto-produk ${habis ? "foto-habis" : ""}" loading="lazy" />`
+      ? `<img src="${amankan(urlGambarProduk(produk.gambar, FOLDER_UTAMA))}"
+          alt="${amankan(produk.nama)}"
+          class="foto-produk ${habis ? "foto-habis" : ""}"
+          loading="lazy" />`
       : buatPlaceholder(produk.kategori);
 
     const teksTombol = habis ? "Stok habis" : mentok ? "Maks. di keranjang" : "Tambah keranjang";
