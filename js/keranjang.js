@@ -60,13 +60,13 @@
 
         const match =
             catalog.find(p =>
-                p.nama === item.nama &&
-                p.merek === item.merek
-            ) ||
-            catalog.find(p =>
                 p.id === item.id &&
                 p.nama === item.nama
-            );
+            ) ||
+            catalog.find(p =>
+                p.nama === item.nama &&
+            p.merek === item.merek
+        );
 
         return match
             ? { ...item, id: match.id }
@@ -108,7 +108,7 @@
 
     // Mengambil lokasi gambar produk
     const image = p =>
-        p ? '../' + encodeURI(p.gambar) : '';
+        p ? escapeHTML(urlGambarProduk(p.gambar)) : '';
 
 
     // Mencegah karakter HTML terbaca sebagai kode
