@@ -48,3 +48,24 @@ window.DAFTAR_KATEGORI = {
   tubuh:    { label: "Badan & Mandi", judul: "Badan & Mandi", deskripsi: "Rutinitas mandi dan perawatan kulit tubuh." },
   sale:     { label: "Sale",          judul: "Sale s/d 50%",  deskripsi: "Diskon terbatas — stok bisa habis kapan saja." },
 };
+
+// Menyimpan dan memuat produk penjual
+window.produkPenjual = () => {
+    try {
+        const data = JSON.parse(
+            localStorage.getItem("sr_produk_penjual") || "[]"
+        );
+        return Array.isArray(data) ? data : [];
+    } catch {
+        return [];
+    }
+};
+
+window.PRODUK.push(...window.produkPenjual());
+
+// Menentukan lokasi gambar produk
+window.urlGambarProduk = (gambar, root = "../") => {
+    if (!gambar) return "";
+    return /^data:image\/(jpeg|png|webp);base64,/.test(gambar)
+        ? gambar : root + gambar;
+};
