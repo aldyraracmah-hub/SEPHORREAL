@@ -32,7 +32,7 @@
     items.forEach(item => {
       const row = document.createElement('article'); row.className = 'product-row';
       const img = document.createElement('img');
-      if (item.gambar) img.src = '../' + item.gambar.replace(/^\.\//, '');
+      if (item.gambar) img.src = urlGambarProduk(item.gambar);
       img.alt = item.nama; img.onerror = () => { img.style.display = 'none'; };
       const info = document.createElement('div');
       const name = document.createElement('p'); name.className = 'text-sm font-bold leading-5'; name.textContent = item.nama;
