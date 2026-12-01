@@ -35,6 +35,10 @@ CREATE TABLE IF NOT EXISTS cart_items (
 -- PRODUK PENJUAL: tandai produk milik penjual (NULL = produk toko bawaan)
 ALTER TABLE produk ADD COLUMN IF NOT EXISTS id_penjual INTEGER REFERENCES users(id) ON DELETE SET NULL;
 
+-- DESKRIPSI PRODUK (halaman detail & admin)
+ALTER TABLE produk ADD COLUMN IF NOT EXISTS deskripsi TEXT;
+-- Untuk database yang sudah berjalan, jalankan juga update-database-produk.sql
+
 -- Cek hasilnya
 SELECT table_name FROM information_schema.tables
 WHERE table_schema = 'public' ORDER BY table_name;
