@@ -1,0 +1,339 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Produk - SEPHORREAL</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            font-family: Arial, sans-serif;
+            background: #f5f5f5;
+            color: #222;
+        }
+
+        .wadah {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        header {
+            background: #171717;
+            color: white;
+            padding: 25px;
+            margin-bottom: 25px;
+        }
+
+        header h1 {
+            margin: 0 0 8px;
+        }
+
+        .panel {
+            background: white;
+            padding: 25px;
+            margin-bottom: 25px;
+            border: 1px solid #ddd;
+        }
+
+        h2 {
+            margin-top: 0;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        .kolom {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .lebar-penuh {
+            grid-column: 1 / -1;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 11px;
+            border: 1px solid #ccc;
+            font-size: 14px;
+        }
+
+        textarea {
+            min-height: 90px;
+            resize: vertical;
+        }
+
+        button {
+            padding: 11px 17px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .tombol-simpan {
+            background: black;
+            color: white;
+        }
+
+        .tombol-batal {
+            background: #ddd;
+            color: black;
+        }
+
+        .tombol-edit {
+            background: #e7e7e7;
+            margin-right: 5px;
+        }
+
+        .tombol-hapus {
+            background: #b91c1c;
+            color: white;
+        }
+
+        .aksi {
+            display: flex;
+            gap: 8px;
+            margin-top: 18px;
+        }
+
+        .bungkus-tabel {
+            overflow-x: auto;
+        }
+
+        .tabel {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 800px;
+        }
+
+        .tabel th, .tabel td {
+            padding: 13px;
+            border-bottom: 1px solid #ddd;
+            text-align: left;
+        }
+
+        .tabel th {
+            background: #eee;
+        }
+
+        #pesan {
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+
+        .status {
+            margin-bottom: 15px;
+            color: #555;
+        }
+
+        .area-gambar {
+            border: 2px dashed #ccc;
+            padding: 20px;
+            text-align: center;
+            border-radius: 8px;
+        }
+
+        .area-gambar input {
+            border: none;
+            cursor: pointer;
+        }
+
+        #pratinjau-gambar {
+            display: none;
+            width: 150px;
+            height: 150px;
+            object-fit: contain;
+            margin: 15px auto 0;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+
+        .gambar-produk {
+            width: 55px;
+            height: 55px;
+            object-fit: contain;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+
+        @media (max-width: 650px) {
+            body {
+                padding: 12px;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .lebar-penuh {
+                grid-column: auto;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="wadah">
+
+    <header>
+        <h1>SEPHORREAL</h1>
+        <p>Halaman Admin Pengelolaan Produk</p>
+    </header>
+
+    <section class="panel">
+
+        <h2 id="judul-form">Tambah Produk</h2>
+
+        <div id="pesan"></div>
+
+        <form id="form-produk">
+
+            <div class="form-grid">
+
+                <div class="kolom">
+                    <label for="kode_produk">Kode Produk</label>
+                    <input type="text" id="kode_produk"
+                        placeholder="Contoh: mk-08" required>
+                </div>
+
+                <div class="kolom">
+                    <label for="nama">Nama Produk</label>
+                    <input type="text" id="nama"
+                        placeholder="Nama produk" required>
+                </div>
+
+                <div class="kolom">
+                    <label for="merek">Merek</label>
+                    <input type="text" id="merek"
+                        placeholder="Nama merek" required>
+                </div>
+
+                <div class="kolom">
+                    <label for="harga">Harga (Rp)</label>
+                    <input type="number" id="harga"
+                        min="0" step="0.01" required>
+                </div>
+
+                <div class="kolom">
+                    <label for="stok">Stok</label>
+                    <input type="number" id="stok"
+                        min="0" step="1" required>
+                </div>
+
+                <div class="kolom">
+                    <label for="diskon">Diskon (%)</label>
+                    <input type="number" id="diskon"
+                        min="0" max="100" value="0" required>
+                </div>
+
+                <div class="kolom">
+                    <label for="id_kategori">Kategori</label>
+                    <select id="id_kategori" required>
+                        <option value="">Memuat kategori...</option>
+                    </select>
+                </div>
+
+                <div class="kolom">
+                    <label>Gambar Produk</label>
+
+                    <div class="area-gambar">
+                        <p>Pilih gambar produk dari komputer</p>
+
+                        <input
+                            type="file"
+                            id="gambar"
+                            accept="image/png,image/jpeg,image/webp,image/gif"
+                        >
+
+                        <p>
+                            <small>Format JPG, PNG, WEBP, atau GIF. Maksimal 5 MB.</small>
+                        </p>
+
+                        <img
+                            id="pratinjau-gambar"
+                            alt="Pratinjau gambar produk"
+                        >
+                    </div>
+                </div>
+
+                <div class="kolom lebar-penuh">
+                    <label for="deskripsi">Deskripsi Produk</label>
+                    <textarea id="deskripsi"
+                        placeholder="Masukkan deskripsi produk"></textarea>
+                </div>
+
+            </div>
+
+            <div class="aksi">
+
+                <button type="submit" class="tombol-simpan"
+                    id="tombol-simpan">
+                    Simpan Produk
+                </button>
+
+                <button type="button" class="tombol-batal"
+                    id="tombol-batal" hidden>
+                    Batal
+                </button>
+
+            </div>
+
+        </form>
+
+    </section>
+
+    <section class="panel">
+
+        <h2>Daftar Produk</h2>
+
+        <p class="status" id="jumlah-produk">
+            Memuat data produk...
+        </p>
+
+        <div class="bungkus-tabel">
+
+            <table class="tabel">
+
+                <thead>
+                    <tr>
+                        <th>Gambar</th>
+                        <th>Kode</th>
+                        <th>Nama Produk</th>
+                        <th>Merek</th>
+                        <th>Harga</th>
+                        <th>Stok</th>
+                        <th>Kategori</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+
+                <tbody id="daftar-produk">
+                    <tr>
+                        <td colspan="8">Memuat data...</td>
+                    </tr>
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+</div>
+
+<script src="../js/admin-produk.js"></script>
+
+</body>
+</html>
