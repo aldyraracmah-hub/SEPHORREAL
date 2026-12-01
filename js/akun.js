@@ -3,8 +3,8 @@ var SR = (function (w) {
   var KEY = { users: 'sr_users', session: 'sr_session', orders: 'sr_orders' };
   var AFTER_MS = { diproses: 30 * 1000, selesai: 120 * 1000 }; // status fiktif berjalan otomatis
   var STATUS = [
-    { key: 'berhasil', label: 'Checkout Berhasil', desc: 'Pesanan fiktifmu sudah tercatat.' },
-    { key: 'diproses', label: 'Sedang Diproses', desc: 'Pesanan sedang disiapkan (simulasi).' },
+    { key: 'berhasil', label: 'Checkout Berhasil', desc: 'Pesanan sudah tercatat.' },
+    { key: 'diproses', label: 'Sedang Diproses', desc: 'Pesanan sedang disiapkan.' },
     { key: 'selesai', label: 'Selesai', desc: 'Pesanan selesai. Tidak ada barang yang dikirim.' }
   ];
 
@@ -699,7 +699,7 @@ var SR = (function (w) {
                 </article>
             `).join('') || '<p>Belum ada produk.</p>';
         } catch (e) {
-            box.innerHTML = '<p>' + esc(SRApi.isLoggedIn() ? e.message : 'Keluar lalu masuk lagi sebagai penjual untuk memuat produkmu.') + '</p>';
+            box.innerHTML = SRApi.isLoggedIn() ? '<p>' + esc(e.message) + '</p>' : '';
         }
     }
 
@@ -787,9 +787,7 @@ var SR = (function (w) {
             if (!aktif || aktif.id !== user.id || aktif.role !== 'penjual') {
                 throw new Error('Sesi penjual sudah berakhir.');
             }
-            if (!SRApi.isLoggedIn()) {
-                throw new Error('Keluar lalu masuk lagi sebagai penjual, supaya produk bisa disimpan ke database.');
-            }
+            
 
             await SRApi.addProduct(produk);   // simpan ke database
             window.muatProduk();              // katalog langsung memuat produk baru
