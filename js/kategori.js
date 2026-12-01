@@ -5,6 +5,10 @@
   const kategoriList = window.DAFTAR_KATEGORI || {};
 
   /* ---------- Fungsi bantu ---------- */
+  // Nama kategori produk; aman walau kategori dari database tidak ada di daftar (tidak membuat katalog error)
+  const labelKategori = (produk) =>
+    (kategoriList[produk.kategori] && kategoriList[produk.kategori].label) || produk.nama_kategori || "Lainnya";
+
   const ambil = (selector) => document.querySelector(selector);
 
   const formatRupiah = (angka) => "Rp" + Math.round(angka).toLocaleString("id-ID");
@@ -90,7 +94,7 @@
 
     // 2) cek kata kunci pencarian (nama, merek, kategori, atau "sale")
     if (!kondisi.kataKunci) return true;
-    const teksPencarian = [produk.nama, produk.merek, kategoriList[produk.kategori].label, produk.diskon > 0 ? "sale" : ""]
+    const teksPencarian = [produk.nama, produk.merek, labelKategori(produk), produk.diskon > 0 ? "sale" : ""]
       .join(" ").toLowerCase();
     return kondisi.kataKunci.toLowerCase().split(/\s+/).every((kata) => teksPencarian.includes(kata));
   };
@@ -131,7 +135,7 @@
         <div class="gambar-produk">
           ${gambar}
           <div class="label-di-gambar">
-            <span class="lencana">${amankan(kategoriList[produk.kategori].label)}</span>
+            <span class="lencana">${amankan(labelKategori(produk))}</span>
             ${produk.diskon > 0 ? `<span class="lencana-diskon">-${produk.diskon}%</span>` : ""}
           </div>
         </div>
