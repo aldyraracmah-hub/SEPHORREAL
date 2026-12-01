@@ -1,5 +1,39 @@
 
-const API = 'http://localhost:3000/api';
+// Dibuka dari server backend (port 3000) -> alamat relatif; dari tempat lain -> arahkan ke port 3000
+const API = (location.port === '3000' ? '' : 'http://localhost:3000') + '/api';
+
+// Token login penjual (disimpan api.js saat login di halaman Akun)
+function ambilToken() {
+    try { return localStorage.getItem('sr_token'); } catch (e) { return null; }
+}
+
+// Pembungkus fetch: kirim token, tangani server mati, dan baca pesan error dari backend
+async function panggilApi(alamat, opsi = {}) {
+    const headers = { 'Content-Type': 'application/json' };
+    const token = ambilToken();
+    if (token) headers.Authorization = 'Bearer ' + token;
+
+    let respons;
+    try {
+        respons = await fetch(API + alamat, { ...opsi, headers });
+    } catch (e) {
+        throw new Error('Tidak bisa terhubung ke server. Jalankan backend (npm start) lalu buka halaman ini lewat http://localhost:3000/pages/admin-produk.html');
+    }
+
+    const hasil = await respons.json().catch(() => ({}));
+    if (!respons.ok) {
+        if (respons.status === 401 || respons.status === 403) {
+            throw new Error(hasil.error || 'Masuk dulu sebagai akun penjual di halaman Akun.');
+        }
+        throw new Error(hasil.error || hasil.pesan || 'Permintaan gagal.');
+    }
+    return hasil;
+}
+
+// Foto bawaan berupa path (img/...), foto unggahan berupa data URL
+function alamatGambar(g) {
+    return /^data:image\//.test(g) ? g : '../' + g;
+}
 
 const form = document.getElementById('form-produk');
 const daftarProduk = document.getElementById('daftar-produk');
@@ -40,25 +74,25 @@ inputGambar.addEventListener('change', function() {
 
     if (!file) return;
 
+    // Disamakan dengan aturan backend (routes-produk.js)
     const formatDiizinkan = [
         'image/jpeg',
         'image/png',
-        'image/webp',
-        'image/gif'
+        'image/webp'
     ];
 
     if (!formatDiizinkan.includes(file.type)) {
         tampilkanPesan(
-            'Format gambar harus JPG, PNG, WEBP, atau GIF.',
+            'Format gambar harus JPG, PNG, atau WEBP.',
             false
         );
         this.value = '';
         return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > 500 * 1024) {
         tampilkanPesan(
-            'Ukuran gambar maksimal 5 MB.',
+            'Ukuran gambar maksimal 500 KB.',
             false
         );
         this.value = '';
@@ -84,7 +118,8 @@ inputGambar.addEventListener('change', function() {
 function bacaGambar(file) {
     return new Promise((resolve, reject) => {
         if (!file) {
-            resolve(gambarLama);
+            // Tidak pilih foto baru -> kirim kosong; backend otomatis memakai foto lama
+            resolve('');
             return;
         }
 
@@ -102,13 +137,7 @@ function bacaGambar(file) {
 // Mengambil data kategori
 async function ambilKategori() {
     try {
-        const respons = await fetch(`${API}/kategori`);
-
-        if (!respons.ok) {
-            throw new Error('Gagal mengambil kategori');
-        }
-
-        const kategori = await respons.json();
+        const kategori = await panggilApi('/kategori');
 
         pilihanKategori.innerHTML =
             '<option value="">Pilih kategori</option>';
@@ -129,13 +158,7 @@ async function ambilKategori() {
 // Mengambil dan menampilkan produk
 async function ambilProduk() {
     try {
-        const respons = await fetch(`${API}/produk`);
-
-        if (!respons.ok) {
-            throw new Error('Gagal mengambil produk');
-        }
-
-        const produk = await respons.json();
+        const produk = await panggilApi('/produk');
 
         document.getElementById('jumlah-produk').textContent =
             `Jumlah produk: ${produk.length}`;
@@ -155,7 +178,7 @@ async function ambilProduk() {
                     ${
                         item.gambar
                         ? `<img class="gambar-produk"
-                            src="${aman(item.gambar)}"
+                            src="${aman(alamatGambar(item.gambar))}"
                             alt="${aman(item.nama)}"
                             onerror="this.style.display='none'">`
                         : 'Tidak ada gambar'
@@ -171,12 +194,12 @@ async function ambilProduk() {
 
                 <td>
                     <button class="tombol-edit"
-                        onclick="editProduk(${Number(item.id)})">
+                        onclick="editProduk(decodeURIComponent('${encodeURIComponent(item.kode_produk)}'))">
                         Edit
                     </button>
 
                     <button class="tombol-hapus"
-                        onclick="hapusProduk(${Number(item.id)})">
+                        onclick="hapusProduk(decodeURIComponent('${encodeURIComponent(item.kode_produk)}'))">
                         Hapus
                     </button>
                 </td>
@@ -254,28 +277,17 @@ form.addEventListener('submit', async function(event) {
         const sedangEdit = produkSedangDiedit !== null;
 
         const alamat = sedangEdit
-            ? `${API}/produk/${produkSedangDiedit}`
-            : `${API}/produk`;
+            ? `/produk/${encodeURIComponent(produkSedangDiedit)}`
+            : '/produk';
 
-        const respons = await fetch(alamat, {
+        await panggilApi(alamat, {
             method: sedangEdit ? 'PUT' : 'POST',
-
-            headers: {
-                'Content-Type': 'application/json'
-            },
-
             body: JSON.stringify(data)
         });
 
-        const hasil = await respons.json();
-
-        if (!respons.ok) {
-            throw new Error(
-                hasil.pesan || 'Gagal menyimpan produk'
-            );
-        }
-
-        tampilkanPesan(hasil.pesan);
+        tampilkanPesan(sedangEdit
+            ? 'Produk berhasil diperbarui.'
+            : 'Produk berhasil ditambahkan dan tampil di halaman belanja.');
 
         kosongkanForm();
         await ambilProduk();
@@ -288,15 +300,7 @@ form.addEventListener('submit', async function(event) {
 // Mengisi form ketika tombol Edit ditekan
 async function editProduk(id) {
     try {
-        const respons = await fetch(`${API}/produk/${id}`);
-
-        const produk = await respons.json();
-
-        if (!respons.ok) {
-            throw new Error(
-                produk.pesan || 'Produk tidak ditemukan'
-            );
-        }
+        const produk = await panggilApi(`/produk/${encodeURIComponent(id)}`);
 
         produkSedangDiedit = id;
 
@@ -329,7 +333,7 @@ async function editProduk(id) {
 
         // Menampilkan gambar lama
         if (gambarLama) {
-            pratinjau.src = gambarLama;
+            pratinjau.src = alamatGambar(gambarLama);
             pratinjau.style.display = 'block';
         } else {
             pratinjau.src = '';
@@ -363,19 +367,11 @@ async function hapusProduk(id) {
     if (!setuju) return;
 
     try {
-        const respons = await fetch(`${API}/produk/${id}`, {
+        await panggilApi(`/produk/${encodeURIComponent(id)}`, {
             method: 'DELETE'
         });
 
-        const hasil = await respons.json();
-
-        if (!respons.ok) {
-            throw new Error(
-                hasil.pesan || 'Gagal menghapus produk'
-            );
-        }
-
-        tampilkanPesan(hasil.pesan);
+        tampilkanPesan('Produk berhasil dihapus.');
 
         await ambilProduk();
 
