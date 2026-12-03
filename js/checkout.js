@@ -1,8 +1,6 @@
 (() => {
   'use strict';
   const SELECTION_KEY = 'sephorreal_checkout_selection';
-  const CART_KEY = 'sephora_cart';
-  const ORDERS_KEY = 'sephorreal_orders';
   const $ = id => document.getElementById(id);
   const rupiah = value => 'Rp' + Math.round(Number(value) || 0).toLocaleString('id-ID');
   const products = Array.isArray(window.PRODUK) ? window.PRODUK : [];
@@ -44,51 +42,21 @@
     });
   }
 
-  $('confirm-checkout').addEventListener('click', () => {
+  $('confirm-checkout').addEventListener('click', async () => {
     if (!items.length) return;
-    const button = $('confirm-checkout');
-
-    // [RIWAYAT] Harus punya akun dulu. Belum login -> arahkan ke halaman masuk/daftar,
-    // lalu setelah masuk kembali ke halaman checkout ini (pilihan barang tetap tersimpan).
-    if (window.SRSave && !SRSave.isLoggedIn()) {
-      alert('Daftar atau masuk dulu untuk checkout, supaya pesananmu tercatat di riwayat.');
-      try { sessionStorage.setItem('sr_return', 'pages/' + location.pathname.split('/').pop()); } catch (_) {}
-      window.location.href = SRSave.loginUrl;
-      return;
-    }
-
-    if (!window.confirm(`Konfirmasi pesanan simulasi sebanyak ${items.reduce((n, i) => n + i.qty, 0)} item dengan total ${rupiah(total)}?\n\nTidak ada pembayaran sungguhan.`)) return;
-
-    const now = new Date();
-    const orderNumber = 'SPR-' + now.getFullYear().toString().slice(-2) + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0') + '-' + Math.random().toString(36).slice(2, 7).toUpperCase();
-    const order = { orderNumber, tanggal: now.toISOString(), items: items.map(({id,nama,merek,qty,harga,subtotal,gambar}) => ({id,nama,merek,qty,harga,subtotal,gambar})), total, status: 'Simulasi berhasil', simulasi: true };
     try {
-      const orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
-      localStorage.setItem(ORDERS_KEY, JSON.stringify([order, ...(Array.isArray(orders) ? orders : [])]));
-
-      // [RIWAYAT] Simpan juga ke riwayat checkout akun (nomor pesanan sama dengan yang tampil di popup).
-      if (window.SRSave) {
-        SRSave.save(
-          items.map(i => ({ id: i.id, name: i.nama, category: i.merek, price: i.harga, qty: i.qty })),
-          { id: orderNumber }
-        );
+      const user = await SRSave.verify();
+      if (!user) {
+        try { sessionStorage.setItem('sr_return', 'pages/checkout.html'); } catch (_) {}
+        window.location.href = SRSave.loginUrl;
+        return;
       }
-
-      // Produk yang sudah di-checkout dihapus dari keranjang di database (produk lain tetap tersimpan).
-      if (window.SRApi && SRApi.isLoggedIn()) SRApi.removeMany(items.map(i => i.id)).catch(() => {});
-      sessionStorage.removeItem(SELECTION_KEY);
+      // Naomi menyediakan API transaksi; sampai tersedia jangan tampilkan sukses palsu.
+      alert('Checkout belum tersedia: API pesanan belum terhubung. Keranjangmu tetap tersimpan.');
     } catch (error) {
-      console.error('Pesanan simulasi tidak dapat disimpan:', error);
-      alert('Pesanan tidak dapat disimpan di browser. Periksa pengaturan penyimpanan browser lalu coba lagi.');
-      return;
+      alert(error.message);
+      if (error.status === 401) window.location.href = SRSave.loginUrl;
     }
-    $('order-number').textContent = orderNumber;
-    $('success-total').textContent = rupiah(total);
-    $('success-count').textContent = items.reduce((n, item) => n + item.qty, 0);
-    $('success-overlay').classList.add('show');
-    document.body.style.overflow = 'hidden';
-    button.disabled = true;
-    celebrate();
   });
 
   function celebrate() {
