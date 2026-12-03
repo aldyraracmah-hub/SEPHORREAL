@@ -163,21 +163,14 @@
   document.addEventListener("keydown", (e) => e.key === "Escape" && setMenu(false));
   window.matchMedia("(min-width: 901px)").addEventListener("change", (m) => m.matches && setMenu(false));
 
-  // Sembunyikan ajakan "Buat akun" kalau pengguna sudah login
-  try {
-    const sessionId = JSON.parse(localStorage.getItem("sr_session") || "null");
-    const users = JSON.parse(localStorage.getItem("sr_users") || "[]");
-    if (sessionId && users.some((u) => u.id === sessionId)) {
-      document.querySelectorAll("[data-signup]").forEach((el) => el.remove());
-    }
-  } catch (_) {}
-
-  // Indikator jumlah produk di ikon keranjang: tampilkan angka terakhir dulu (cepat),
-  // lalu ambil angka terbaru dari database.
+  // Sesi diverifikasi di server; indikator keranjang tidak memakai cache akun lain.
   if (window.SRApi) {
-    let cached = 0;
-    try { cached = Number(localStorage.getItem("sr_cart_count")) || 0; } catch (_) {}
-    SRApi.setCount(SRApi.isLoggedIn() ? cached : 0);
-    SRApi.refreshCount();
+    SRApi.setCount(0);
+    SRApi.me().then(function (user) {
+      if (!user) return;
+      document.querySelectorAll('[data-signup]').forEach(function (el) { el.remove(); });
+      return SRApi.refreshCount();
+    }).catch(function () { SRApi.setCount(0); });
   }
+
 })();
