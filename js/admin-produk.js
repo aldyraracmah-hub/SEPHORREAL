@@ -1,6 +1,6 @@
 
 // Dibuka dari server backend (port 3000) -> alamat relatif; dari tempat lain -> arahkan ke port 3000
-const API = (location.port === '3000' ? '' : 'http://localhost:3000') + '/api';
+const API = (window.SR_API_BASE || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.port !== '3000' ? 'http://localhost:3000' : '')).replace(/\/$/, '') + '/api';
 
 // Token login penjual (disimpan api.js saat login di halaman Akun)
 function ambilToken() {
