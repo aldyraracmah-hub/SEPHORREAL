@@ -1,149 +1,63 @@
 var SR = (function (w) {
   'use strict';
-  var KEY = { users: 'sr_users', session: 'sr_session', orders: 'sr_orders' };
-  var AFTER_MS = { diproses: 30 * 1000, selesai: 120 * 1000 }; // status fiktif berjalan otomatis
   var STATUS = [
     { key: 'berhasil', label: 'Checkout Berhasil', desc: 'Pesanan sudah tercatat.' },
     { key: 'diproses', label: 'Sedang Diproses', desc: 'Pesanan sedang disiapkan.' },
-    { key: 'selesai', label: 'Selesai', desc: 'Pesanan selesai. Tidak ada barang yang dikirim.' }
+    { key: 'selesai', label: 'Selesai', desc: 'Pesanan selesai.' }
   ];
-
-  function read(k, f) { try { var v = JSON.parse(w.localStorage.getItem(k)); return v == null ? f : v; } catch (e) { return f; } }
-  function write(k, v) { try { w.localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
-  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  var orders = [];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function rupiah(n) { return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n || 0); }
-  function fmtDate(ts, withTime) { return new Date(ts).toLocaleString('id-ID', withTime === false ? { dateStyle: 'medium' } : { dateStyle: 'medium', timeStyle: 'short' }); }
+  function fmtDate(ts, withTime) { return ts ? new Date(ts).toLocaleString('id-ID', withTime === false ? { dateStyle: 'medium' } : { dateStyle: 'medium', timeStyle: 'short' }) : '-'; }
   function initials(n) { return String(n || '?').trim().split(/\s+/).slice(0, 2).map(function (x) { return x.charAt(0).toUpperCase(); }).join('') || '?'; }
-  function hash(pw, salt) {
-    var d = salt + ':' + pw;
-    if (w.crypto && w.crypto.subtle && w.TextEncoder) {
-      return w.crypto.subtle.digest('SHA-256', new TextEncoder().encode(d)).then(function (b) {
-        return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
-      });
-    }
-    return Promise.resolve('x' + w.btoa(unescape(encodeURIComponent(d))));
-  }
-
-  function pub(u) { return u && { id: u.id, name: u.name, email: u.email, phone: u.phone || '', address: u.address || '', createdAt: u.createdAt, role: u.role || 'pembeli' }; }
-  function users() { return read(KEY.users, []); }
-  function currentUser() {
-    var id = read(KEY.session, null);
-    return id ? pub(users().filter(function (x) { return x.id === id; })[0]) || null : null;
-  }
-
-  var ROLE_LABEL = { pembeli: 'Pembeli', penjual: 'Penjual' };
-  function normRole(r) { return r === 'penjual' ? 'penjual' : 'pembeli'; }
-
-  function register(d) {
-    var email = String(d.email || '').trim().toLowerCase(), role = normRole(d.role), list = users();
-    // Email yang sama boleh dipakai di dua peran, tapi tidak boleh dobel di peran yang sama.
-    if (list.some(function (u) { return u.email === email && normRole(u.role) === role; })) return Promise.resolve({ ok: false, field: 'email', error: role === 'penjual' ? 'Email ini sudah terdaftar sebagai penjual. Silakan masuk.' : 'Email ini sudah terdaftar. Silakan masuk.' });
-    var salt = uid();
-    return hash(d.password, salt).then(function (h) {
-      var u = { id: uid(), role: role, name: String(d.name).trim(), email: email, phone: '', address: '', salt: salt, pwHash: h, createdAt: Date.now() };
-      list.push(u);
-      if (!write(KEY.users, list)) return { ok: false, error: 'Data tidak bisa disimpan. Pastikan penyimpanan browser aktif.' };
-      write(KEY.session, u.id);
-      // Daftarkan juga ke database MySQL (supaya keranjang tersimpan di server)
-      return w.SRApi.register({ name: u.name, email: email, password: d.password, role: role })
-        .then(function () { return { ok: true }; }, function () { return { ok: true }; });
+  function failure(e) { return { ok: false, error: e.message, field: e.status === 409 ? 'email' : undefined }; }
+  function currentUser() { return w.SRApi.currentUser(); }
+  function register(d) { return w.SRApi.register(d).then(function () { orders = []; return { ok: true }; }, failure); }
+  function login(email, password, role) {
+    return w.SRApi.login({
+      email: email,
+      password: password,
+      role: role
+    }).then(function () {
+      orders = [];
+      return { ok: true };
+    }, function (e) {
+      if (e.status === 404) return { ok: false, field: 'email', error: e.message };
+      if (e.status === 401) return { ok: false, field: 'password', error: e.message };
+      return failure(e);
     });
   }
-
-  function login(email, pw, role) {
-    email = String(email || '').trim().toLowerCase(); role = normRole(role);
-    var same = users().filter(function (x) { return x.email === email; });
-    var u = same.filter(function (x) { return normRole(x.role) === role; })[0];
-    if (!u) {
-      // Aturan lama: belum terdaftar -> harus daftar dulu. Jika emailnya ada di peran lain, beri petunjuk.
-      var other = same[0], msg = 'Akun belum terdaftar, silahkan daftar terlebih dahulu!';
-      if (other) msg = 'Email ini terdaftar sebagai ' + ROLE_LABEL[normRole(other.role)] + ', bukan ' + ROLE_LABEL[role] + '. Pilih tab ' + ROLE_LABEL[normRole(other.role)] + ' untuk masuk, atau daftar dulu sebagai ' + ROLE_LABEL[role] + '.';
-      return Promise.resolve({ ok: false, field: 'email', error: msg });
-    }
-    var fail = { ok: false, field: 'password', error: 'Kata sandi salah. Periksa lagi lalu coba masuk kembali.' };
-    return hash(pw, u.salt).then(function (h) {
-      if (h !== u.pwHash) return fail;
-      write(KEY.session, u.id);
-      // Ambil token dari backend. Akun lama yang hanya ada di browser otomatis didaftarkan ke database.
-      var done = function () { return { ok: true }; };
-      return w.SRApi.login({ email: email, password: pw, role: role }).then(done, function (err) {
-        if (err.status === 404) return w.SRApi.register({ name: u.name, email: email, password: pw, role: role }).then(done, done);
-        return done();
-      });
+  function logout() { orders = []; w.SRApi.logout(); }
+  function updateProfile(p) { return w.SRApi.updateProfile(p); }
+  function changePassword(o, n) {
+    return w.SRApi.changePassword(o, n).then(function () {
+      return { ok: true };
+    }, function (e) {
+      return {
+        ok: false,
+        error: e.message,
+        field: e.status === 400 && e.message === 'Kata sandi lama tidak cocok.'
+          ? 'pw-old'
+          : undefined
+      };
     });
   }
-
-  function logout() { try { w.localStorage.removeItem(KEY.session); } catch (e) {} w.SRApi.logout(); }
-
-  function updateProfile(p) {
-    var id = read(KEY.session, null), list = users(), u = list.filter(function (x) { return x.id === id; })[0];
-    if (!u) return null;
-    ['name', 'phone', 'address'].forEach(function (k) { if (p[k] != null) u[k] = String(p[k]).trim(); });
-    write(KEY.users, list); return pub(u);
-  }
-
-  function changePassword(oldPw, newPw) {
-    var id = read(KEY.session, null), list = users(), u = list.filter(function (x) { return x.id === id; })[0];
-    if (!u) return Promise.resolve({ ok: false, error: 'Sesi berakhir. Silakan masuk lagi.' });
-    return hash(oldPw, u.salt).then(function (h) {
-      if (h !== u.pwHash) return { ok: false, field: 'pw-old', error: 'Kata sandi lama tidak cocok.' };
-      var salt = uid();
-      return hash(newPw, salt).then(function (nh) {
-        u.salt = salt; u.pwHash = nh; write(KEY.users, list);
-        return w.SRApi.changePassword(oldPw, newPw).then(function () { return { ok: true }; }, function () { return { ok: true }; });
-      });
-    });
-  }
-
-  function allOrders() { return read(KEY.orders, []); }
-
-  function getOrders() {
-    var u = currentUser(); if (!u) return [];
-    return allOrders().filter(function (o) { return o.userId === u.id; }).sort(function (a, b) { return b.createdAt - a.createdAt; });
-  }
-
-  function getOrder(id) { return getOrders().filter(function (o) { return o.id === id; })[0] || null; }
-
-  function orderId(ts) {
-    var d = new Date(ts), p = function (n) { return ('0' + n).slice(-2); };
-    return 'SPR-' + String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate()) + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
-  }
-
-  function addOrder(items, info) {
-    var u = currentUser(); if (!u) return null;
-    var clean = (items || []).map(function (i) {
-      return { id: String(i.id || uid()), name: String(i.name || 'Produk'), category: String(i.category || ''), price: Math.max(0, Number(i.price) || 0), qty: Math.max(1, parseInt(i.qty, 10) || 1) };
-    });
-    if (!clean.length) return null;
-    info = info || {};
-    var ts = Date.now(), sub = clean.reduce(function (s, i) { return s + i.price * i.qty; }, 0);
-    var o = { id: orderId(ts), userId: u.id, createdAt: ts, items: clean,
-      recipient: { name: info.name || u.name, phone: info.phone || u.phone, address: info.address || u.address },
-      subtotal: sub, shipping: 0, total: sub };
-    var list = allOrders(); list.push(o);
-    return write(KEY.orders, list) ? o : null;
-  }
-
-  function statusOf(o) {
-    var el = Date.now() - o.createdAt, i = el >= AFTER_MS.selesai ? 2 : el >= AFTER_MS.diproses ? 1 : 0;
-    return { index: i, key: STATUS[i].key, label: STATUS[i].label };
-  }
-
-  function stepTimes(o) { return [o.createdAt, o.createdAt + AFTER_MS.diproses, o.createdAt + AFTER_MS.selesai]; }
-
-  function seedDemo() {
-    return addOrder([
-      { id: 'facial-wash-cushion', name: 'Facial Wash Cushion', category: 'Skincare', price: 89000, qty: 1 },
-      { id: 'moisturizer-blush', name: 'Moisturizer Blush', category: 'Makeup', price: 129000, qty: 2 },
-      { id: 'lip-tint', name: 'Lip Tint', category: 'Lip Product', price: 65000, qty: 1 }
-    ]);
-  }
-
+  function loadOrders() { return w.SRApi.getOrders().then(function (data) {
+    if (!Array.isArray(data.orders)) throw new Error('Format respons pesanan tidak valid.');
+    orders = data.orders; return orders;
+  }); }
+  function getOrders() { return orders; }
+  function getOrder(id) { return orders.find(function (o) { return String(o.id) === String(id); }) || null; }
+  function statusOf(o) { var i = STATUS.findIndex(function (s) { return s.key === o.status; });
+    return i < 0 ? { index: 0, key: 'lainnya', label: o.status || 'Status belum tersedia' } : { index: i, key: STATUS[i].key, label: STATUS[i].label }; }
+  function stepTimes(o) { return STATUS.map(function (s) {
+    var hit = (o.timeline || []).find(function (t) { return t.status === s.key; });
+    return hit && hit.at;
+  }); }
   return { STATUS: STATUS, esc: esc, rupiah: rupiah, fmtDate: fmtDate, initials: initials,
     currentUser: currentUser, register: register, login: login, logout: logout,
     updateProfile: updateProfile, changePassword: changePassword,
-    getOrders: getOrders, getOrder: getOrder, addOrder: addOrder, statusOf: statusOf, stepTimes: stepTimes, seedDemo: seedDemo };
+    loadOrders: loadOrders, getOrders: getOrders, getOrder: getOrder, statusOf: statusOf, stepTimes: stepTimes };
 })(window);
 
 /* ---------- UI bersama ---------- */
@@ -302,7 +216,12 @@ var SR = (function (w) {
       e.preventDefault(); msg('form-error', '');
       var email = $('email').value.trim(), pw = $('password').value, first = null;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setErr('email', 'Masukkan email yang valid, contoh: nama@gmail.com.'); first = $('email'); } else setErr('email', '');
-      if (!pw) { setErr('password', 'Kata sandi wajib diisi.'); first = first || $('password'); } else setErr('password', '');
+      if (pw.length < 6) {
+        setErr('password', pw ? 'Kata sandi minimal 6 karakter.' : 'Kata sandi wajib diisi.');
+        first = first || $('password');
+      } else {
+        setErr('password', '');
+      }
       if (first) return first.focus();
       
       var b = $('submit-btn'); b.disabled = true; b.textContent = 'Memeriksa…';
@@ -318,7 +237,7 @@ var SR = (function (w) {
         }
 
         b.disabled = false; b.textContent = 'Masuk';
-      });
+      }).catch(function (e) { msg('form-error', e.message); b.disabled = false; b.textContent = 'Masuk'; });
     });
   }
 
@@ -371,7 +290,7 @@ var SR = (function (w) {
         if (r.ok) return afterAuth();
         if (r.field) { setErr(r.field, r.error); $(r.field).focus(); } else msg('form-error', r.error);
         b.disabled = false; b.textContent = 'Daftar & masuk';
-      });
+      }).catch(function (e) { msg('form-error', e.message); b.disabled = false; b.textContent = 'Daftar & masuk'; });
     });
   }
 
@@ -433,7 +352,8 @@ var SR = (function (w) {
             return '<li><a class="block py-4 hover:bg-gray-50" href="#/pesanan/' + encodeURIComponent(o.id) + '"><div class="mb-2 flex flex-wrap items-center justify-between gap-2"><span class="font-display text-[14px] font-semibold tracking-[0.04em]">' + esc(o.id) + '</span>' + badge(SR.statusOf(o)) + '</div><p class="text-[13px] text-gray-700">' + esc(SR.fmtDate(o.createdAt)) + ' · ' + n + ' barang</p><p class="font-display text-[18px] font-bold">' + esc(SR.rupiah(o.total)) + '</p></a></li>';
           }).join('') + '</ul>';
     }
-    fill(); summary(); timer = setInterval(summary, 5000);
+    fill(); summary();
+    SR.loadOrders().then(function () { if ($('recent')) summary(); }, function (e) { if ($('recent')) $('recent').textContent = e.status === 404 ? 'API pesanan belum tersedia.' : e.message; });
 
     clearOnInput(['f-name', 'f-phone'], 'profile-msg'); clearOnInput(['pw-old', 'pw-new', 'pw-confirm'], 'pw-msg');
     $('profile-form').addEventListener('submit', function (e) {
@@ -442,21 +362,25 @@ var SR = (function (w) {
       if (name.length < 2) { setErr('f-name', 'Nama minimal 2 karakter.'); first = $('f-name'); } else setErr('f-name', '');
       if (phone && !/^[0-9+\-\s]{8,16}$/.test(phone)) { setErr('f-phone', 'Nomor HP hanya berisi angka, 8–16 digit.'); first = first || $('f-phone'); } else setErr('f-phone', '');
       if (first) return first.focus();
-      var u = SR.updateProfile({ name: name, phone: phone, address: $('f-address').value });
-      if (u) { user = u; summary(); fill(); msg('profile-msg', ''); toast('Data diri tersimpan', 'Perubahan profilmu sudah diperbarui.'); flash(e.target.querySelector('button[type="submit"]'), 'Tersimpan ✓'); } else { msg('profile-msg', 'Perubahan gagal disimpan. Muat ulang halaman lalu coba lagi.'); }
+      var button = e.target.querySelector('button[type="submit"]'); button.disabled = true;
+      SR.updateProfile({ name: name, phone: phone, address: $('f-address').value }).then(function (u) {
+        user = u; summary(); fill(); msg('profile-msg', ''); toast('Data diri tersimpan', 'Perubahan profilmu sudah diperbarui.');
+      }).catch(function (err) { msg('profile-msg', err.message); }).finally(function () { button.disabled = false; });
     });
     $('pw-form').addEventListener('submit', function (e) {
       e.preventDefault();
       var o = $('pw-old').value, n = $('pw-new').value, c = $('pw-confirm').value, first = null;
       function check(ok, id, m) { if (ok) setErr(id, ''); else { setErr(id, m); first = first || $(id); } }
-      check(!!o, 'pw-old', 'Kata sandi lama wajib diisi.');
+      check(o.length >= 6, 'pw-old',
+        o ? 'Kata sandi lama minimal 6 karakter.' : 'Kata sandi lama wajib diisi.');
       check(n.length >= 6, 'pw-new', 'Kata sandi baru minimal 6 karakter.');
       check(c === n && c.length > 0, 'pw-confirm', 'Kata sandi tidak sama. Ketik ulang dengan sama persis.');
       if (first) return first.focus();
+      var button = e.target.querySelector('button[type="submit"]'); button.disabled = true;
       SR.changePassword(o, n).then(function (r) {
         if (r.ok) { $('pw-form').reset(); msg('pw-msg', ''); toast('Kata sandi diperbarui', 'Pakai kata sandi barumu saat masuk berikutnya.'); flash(e.target.querySelector('button[type="submit"]'), 'Diperbarui ✓'); }
         else if (r.field) { setErr(r.field, r.error); $(r.field).focus(); } else msg('pw-msg', r.error);
-      });
+      }).finally(function () { button.disabled = false; });
     });
     $('logout-btn').addEventListener('click', function () { SR.logout(); location.href = 'index.html'; });
   }
@@ -489,20 +413,20 @@ var SR = (function (w) {
       var sig = filter + '|' + orders.map(function (o) { return o.id + ':' + SR.statusOf(o).index; }).join(',');
       if (!force && sig === lastSig) return; lastSig = sig;
       var counts = { semua: orders.length, berhasil: 0, diproses: 0, selesai: 0 };
-      orders.forEach(function (o) { counts[SR.statusOf(o).key]++; });
+      orders.forEach(function (o) { var key = SR.statusOf(o).key; if (key in counts) counts[key]++; });
       $('tabs').hidden = !orders.length;
       $('tabs').innerHTML = FILTERS.map(function (f) { return '<button type="button" role="tab" class="tab" data-filter="' + f.key + '" aria-selected="' + (f.key === filter) + '">' + esc(f.label) + '<span class="opacity-70">' + counts[f.key] + '</span></button>'; }).join('');
       var list = $('list');
       if (!orders.length) {
         list.innerHTML = '<div class="border-2 border-dashed border-black px-6 py-14 text-center"><svg class="mx-auto mb-5 h-16 w-16 fill-none stroke-black stroke-[1.5]" viewBox="0 0 100 100" aria-hidden="true"><path d="M30 20h40l6 70H24l6-70Z"/><path d="M38 20v-8h24v8"/><path d="M40 55h20" stroke-dasharray="3 4"/></svg>' +
           '<h2 class="mb-2 text-[28px] uppercase">Belum ada checkout</h2><p class="mx-auto mb-7 max-w-[420px] text-gray-700">Riwayatmu masih kosong. Pilih produk, masukkan ke keranjang, lalu checkout. Tidak perlu bayar.</p>' +
-          '<div class="flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center"><a class="btn" href="' + shop + '">Mulai belanja</a><button type="button" id="seed-btn" class="btn btn-outline">Coba pesanan contoh</button></div></div>';
+          '<div class="flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center"><a class="btn" href="' + shop + '">Mulai belanja</a></div></div>';
         return;
       }
       var shown = filter === 'semua' ? orders : orders.filter(function (o) { return SR.statusOf(o).key === filter; });
       if (!shown.length) {
         var lb = FILTERS.filter(function (x) { return x.key === filter; })[0].label;
-        list.innerHTML = '<div class="border-2 border-dashed border-black px-6 py-12 text-center"><h2 class="mb-2 text-[24px] uppercase">Tidak ada pesanan “' + esc(lb) + '”</h2><p class="mx-auto mb-6 max-w-[420px] text-gray-700">Status pesanan berubah otomatis seiring waktu. Cek lagi sebentar, atau lihat semua pesanan.</p><button type="button" data-filter="semua" class="btn btn-outline">Tampilkan semua</button></div>';
+        list.innerHTML = '<div class="border-2 border-dashed border-black px-6 py-12 text-center"><h2 class="mb-2 text-[24px] uppercase">Tidak ada pesanan “' + esc(lb) + '”</h2><p class="mx-auto mb-6 max-w-[420px] text-gray-700">Belum ada pesanan dengan status ini. Coba lihat semua pesanan.</p><button type="button" data-filter="semua" class="btn btn-outline">Tampilkan semua</button></div>';
         return;
       }
       list.innerHTML = '<ul class="space-y-4">' + shown.map(card).join('') + '</ul>';
@@ -510,16 +434,19 @@ var SR = (function (w) {
     view.onclick = function (e) {
       var t = e.target.closest('[data-filter]');
       if (t) { filter = t.getAttribute('data-filter'); draw(true); var a = view.querySelector('.tab[aria-selected="true"]'); if (a) a.focus(); return; }
-      if (e.target.closest('#seed-btn')) { var o = SR.seedDemo(); if (o) go('#/pesanan/' + encodeURIComponent(o.id) + '/baru'); }
+
     };
-    draw(true); timer = setInterval(draw, 5000);
+    $('list').textContent = 'Memuat riwayat…';
+    SR.loadOrders().then(function () { if ($('list')) draw(true); }, function (e) {
+      if ($('list')) { draw(true); $('list').insertAdjacentHTML('afterbegin', '<p role="alert" class="mb-5">' + esc(e.status === 404 ? 'API pesanan belum tersedia. Riwayat belum dapat ditampilkan.' : e.message) + '</p>'); }
+    });
   }
 
   /* ---------- DETAIL PESANAN ---------- */
   function viewOrder(id, isNew) {
     if (!guard()) return;
     mount(wrap('<a href="#/riwayat" class="mb-6 inline-block border-b-2 border-black pb-[2px] font-display text-[13px] font-semibold uppercase tracking-[0.12em] hover:opacity-60">Kembali ke riwayat</a><div id="content"></div>'), 'Detail Pesanan');
-    var lastIdx = -1, burst = isNew;
+    var lastIdx = -1, burst = isNew, order = null;
     function barcode(t) {
       var x = 0, bars = '';
       for (var i = 0; i < 44; i++) { var c = t.charCodeAt(i % t.length) + i * 7, w = 1 + (c % 3); if (i % 2 === 0) bars += '<rect x="' + x + '" y="0" width="' + w + '" height="40"/>'; x += w + 1; }
@@ -547,17 +474,17 @@ var SR = (function (w) {
           (last ? '' : '<span class="absolute left-[15px] top-8 h-[calc(100%-2rem)] w-0 border-l-2 border-black ' + (done ? '' : 'border-dashed') + '" aria-hidden="true"></span>') +
           '<span class="relative grid h-8 w-8 shrink-0 place-items-center rounded-full font-display text-[13px] font-bold ' + mk + '" aria-hidden="true">' + (done || (cur && last) ? '✓' : i + 1) + '</span>' +
           '<div class="min-w-0 pt-[2px]"><p class="font-display text-[16px] font-bold uppercase leading-tight">' + esc(s.label) + (cur ? ' <span class="ml-1 font-body text-[12px] font-semibold normal-case tracking-normal">(status saat ini)</span>' : '') + '</p>' +
-          '<p class="text-[14px] text-gray-700">' + esc(s.desc) + '</p><p class="text-[13px] text-gray-500">' + (i <= st.index ? esc(SR.fmtDate(times[i])) : 'Menunggu') + '</p></div></li>';
+          '<p class="text-[14px] text-gray-700">' + esc(s.desc) + '</p><p class="text-[13px] text-gray-500">' + (times[i] ? esc(SR.fmtDate(times[i])) : 'Menunggu') + '</p></div></li>';
       }).join('') + '</ol>';
     }
 
     function draw() {
-      var o = SR.getOrder(id);
+      var o = order;
       if (!o) {
         $('content').innerHTML = '<div class="border-2 border-dashed border-black px-6 py-14 text-center"><h1 class="mb-2 text-[clamp(28px,5vw,44px)] uppercase">Pesanan tidak ditemukan</h1><p class="mx-auto mb-7 max-w-[440px] text-gray-700">Nomor pesanan ini tidak ada di akunmu. Periksa tautannya, atau buka daftar riwayat untuk memilih pesanan.</p><a class="btn" href="#/riwayat">Buka riwayat checkout</a></div>';
         return;
       }
-      var st = SR.statusOf(o); if (st.index === lastIdx) return; lastIdx = st.index;
+      var st = SR.statusOf(o); lastIdx = st.index;
       document.title = 'Pesanan ' + o.id + ' · SEPHORREAL';
       var qty = o.items.reduce(function (s, i) { return s + i.qty; }, 0), r = o.recipient || {};
       var banner = isNew ? '<div class="sr-pop mb-8 border-2 border-black bg-black p-5 text-white shadow-[6px_6px_0_0_#9ca3af] sm:p-7" role="status"><p class="mb-2 font-display text-[clamp(32px,6vw,64px)] font-bold uppercase leading-[0.95]">Checkout <span class="outline-text">berhasil!</span></p><p class="max-w-[560px] text-[15px] text-gray-300">Pesananmu sudah tercatat. Tidak ada uang yang dipotong dan tidak ada barang yang dikirim. Nikmati rasanya!</p></div>' : '';
@@ -573,15 +500,17 @@ var SR = (function (w) {
           '<section class="grid gap-8 sm:grid-cols-2"><div><h2 class="mb-2 text-[22px] uppercase">Penerima</h2><p class="font-medium">' + esc(r.name || '-') + '</p><p class="text-gray-700">' + (r.phone ? esc(r.phone) : '<span class="text-gray-500">Nomor HP belum diisi</span>') + '</p><p class="text-gray-700">' + (r.address ? esc(r.address) : '<span class="text-gray-500">Alamat belum diisi</span>') + '</p></div>' +
           '<div><h2 class="mb-2 text-[22px] uppercase">Pembayaran</h2><p class="font-medium">Simulasi</p><p class="text-gray-700">Tidak ada pembayaran dan tidak ada uang yang dipotong.</p></div></section></div>' +
         '<aside class="space-y-10 lg:border-l-2 lg:border-black lg:pl-12">' +
-          '<section aria-labelledby="h-status"><h2 id="h-status" class="mb-5 text-[26px] uppercase">Status pesanan</h2>' + timeline(o, st) + '<p class="mt-6 border-t border-gray-300 pt-4 text-[13px] text-gray-700">Status berubah otomatis dan hanya simulasi. Tidak menunjukkan pengiriman yang sebenarnya.</p></section>' +
+          '<section aria-labelledby="h-status"><h2 id="h-status" class="mb-5 text-[26px] uppercase">Status pesanan</h2>' + timeline(o, st) + '<p class="mt-6 border-t border-gray-300 pt-4 text-[13px] text-gray-700">Status berasal dari data pesanan di server.</p></section>' +
           '<section aria-labelledby="h-sum"><h2 id="h-sum" class="mb-3 text-[26px] uppercase">Ringkasan</h2><dl class="space-y-2 border-y-2 border-black py-4"><div class="flex justify-between"><dt class="text-gray-700">Subtotal</dt><dd>' + esc(SR.rupiah(o.subtotal)) + '</dd></div><div class="flex justify-between"><dt class="text-gray-700">Ongkos kirim</dt><dd>Gratis</dd></div></dl>' +
           '<div class="flex items-baseline justify-between pt-4"><span class="font-display text-[14px] font-semibold uppercase tracking-[0.1em]">Total belanja</span><span class="font-display text-[28px] font-bold">' + esc(SR.rupiah(o.total)) + '</span></div>' +
           '<div class="mt-3 flex items-center justify-between border-2 border-black bg-black px-4 py-3 text-white"><span class="font-display text-[12px] font-semibold uppercase tracking-[0.12em]">Total dibayar</span><span class="font-display text-[24px] font-bold leading-none">Rp 0</span></div>' +
           '<div class="mt-6" aria-hidden="true">' + barcode(o.id) + '<p class="mt-1 text-center font-display text-[11px] tracking-[0.3em] text-gray-500">' + esc(o.id) + '</p></div></section>' +
           '<div class="flex flex-col gap-3"><a class="btn btn-block" href="' + shop + '">Belanja lagi</a><a class="btn btn-outline btn-block" href="#/riwayat">Semua riwayat</a></div></aside></div>';
     }
-    draw(); if (burst) { confetti(); burst = false; }
-    timer = setInterval(draw, 5000);
+    $('content').textContent = 'Memuat pesanan…';
+    SRApi.getOrder(id).then(function (r) { if (!$('content')) return; order = r.order; draw(); }, function (e) {
+      if ($('content')) $('content').textContent = e.status === 404 ? 'Pesanan tidak ditemukan atau bukan milik akunmu.' : e.message;
+    });
   }
   /* ---------- TAMBAH PRODUK ---------- */
   function viewJual() {
@@ -804,7 +733,7 @@ var SR = (function (w) {
     });
 }
   /* ---------- ROUTER ---------- */
-  function route() {
+  function routeRender() {
     view.onclick = null;
     var p = location.hash.replace(/^#\/?/, '').split('/'), name = p[0], arg = decodeURIComponent(p[1] || '');
     var ft = document.getElementById('site-footer');
@@ -822,6 +751,17 @@ var SR = (function (w) {
     if (hd && !hd.children.length) hd.innerHTML = '<header class="border-b-2 border-black bg-white"><div class="mx-auto flex h-[68px] max-w-[1280px] items-center justify-between px-4 lg:px-5"><a href="index.html" class="font-display text-[22px] font-bold uppercase tracking-[-0.02em]">SEPHORREAL</a><nav class="flex items-center gap-5 font-display text-[12px] font-semibold uppercase tracking-[0.12em]"><a class="hover:opacity-60" href="' + shop + '">Belanja</a><a class="hover:opacity-60" href="#/riwayat">Riwayat</a><a class="hover:opacity-60" href="#/profil">Akun</a></nav></div></header>';
     if (ft && !ft.children.length) ft.innerHTML = '<footer class="border-t-2 border-black bg-black px-4 py-8 text-center text-[13px] text-gray-300">SEPHORREAL · website belanja fiktif. Tidak ada pembayaran, tidak ada pengiriman.</footer>';
   });
+  var routeSeq = 0;
+  function route() {
+    var seq = ++routeSeq;
+    if (SRApi.isLoggedIn() && !SR.currentUser()) {
+      view.textContent = 'Memeriksa sesi…';
+      SRApi.me().then(function () { if (seq === routeSeq) routeRender(); }, function (e) {
+        if (seq === routeSeq) { view.textContent = e.status === 401 ? 'Sesi berakhir. Silakan masuk lagi.' : e.message;
+          if (e.status === 401) go('#/login'); else { var b = document.createElement('button'); b.textContent = 'Coba lagi'; b.onclick = route; view.appendChild(b); } }
+      });
+    } else routeRender();
+  }
   window.addEventListener('hashchange', route);
   route();
 })();
