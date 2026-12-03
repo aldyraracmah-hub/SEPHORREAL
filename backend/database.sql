@@ -14,6 +14,10 @@ CREATE TABLE IF NOT EXISTS users (
   UNIQUE (email, role)
 );
 
+-- Aman dijalankan pada database yang sudah berisi pengguna.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(16);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS address VARCHAR(200);
+
 -- CARTS: satu user = satu keranjang
 CREATE TABLE IF NOT EXISTS carts (
   id SERIAL PRIMARY KEY,
