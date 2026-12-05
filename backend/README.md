@@ -19,3 +19,14 @@ Buka http://localhost:3000
 
 ## 3. Endpoint keranjang (wajib login)
 GET /api/cart | POST /api/cart | PATCH /api/cart/:kode | DELETE /api/cart/:kode | POST /api/cart/remove
+
+## 4. Checkout & pesanan (wajib login)
+Jalankan `database-pesanan.sql` di pgAdmin (membuat tabel `orders` dan `order_items`).
+
+POST /api/orders  { kode_produk: [...] }  -> checkout produk terpilih dari keranjang (stok berkurang, produk keluar dari keranjang)
+GET /api/orders | GET /api/orders/:nomor  -> riwayat dan detail pesanan milik user yang login
+
+## 5. Hosting (Render)
+Satu Web Service (Express melayani front-end dan API) + satu PostgreSQL.
+Root Directory: `backend`, Build: `npm install`, Start: `npm start`.
+Environment variable: `DATABASE_URL` (Internal Database URL dari Render Postgres) dan `JWT_SECRET`.
