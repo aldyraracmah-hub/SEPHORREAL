@@ -91,7 +91,7 @@
   const footer = `
     <footer class="bg-black text-white">
       <div class="${CONTAINER}">
-        <div class="grid items-center gap-8 border-b border-[#2a2a2a] py-12 lg:grid-cols-[1.1fr_1fr]">
+        <div data-signup class="grid items-center gap-8 border-b border-[#2a2a2a] py-12 lg:grid-cols-[1.1fr_1fr]">
           <h2 class="text-[clamp(28px,4vw,46px)] uppercase">Gabung &amp; dapat<br>10% voucher pertama</h2>
           <div class="flex max-w-[460px] flex-col items-start gap-4 lg:justify-self-end">
             <p class="text-[14px] text-gray-300">Buat akun gratis, dapatkan voucher 10% untuk pembelian pertama, dan jadi yang pertama tahu promo terbaru.</p>
@@ -117,19 +117,20 @@
           <div>
             <h5 class="${FOOT_H5}">Bantuan</h5>
             <ul class="[&>li+li]:mt-2">
-              <li><a class="${FOOT_LINK}" href="#">Cara pemesanan</a></li>
-              <li><a class="${FOOT_LINK}" href="#">Pengiriman</a></li>
-              <li><a class="${FOOT_LINK}" href="#">Pengembalian</a></li>
-              <li><a class="${FOOT_LINK}" href="#">Hubungi kami</a></li>
+              <li><a class="${FOOT_LINK}" href="${link("pages/info.html#cara-pemesanan")}">Cara pemesanan</a></li>
+              <li><a class="${FOOT_LINK}" href="${link("pages/info.html#pengiriman")}">Pengiriman</a></li>
+              <li><a class="${FOOT_LINK}" href="${link("pages/info.html#pengembalian")}">Pengembalian</a></li>
+              <li><a class="${FOOT_LINK}" href="${link("akun.html#/riwayat")}">Pesanan saya</a></li>
+              <li><a class="${FOOT_LINK}" href="${link("pages/info.html#kontak")}">Hubungi kami</a></li>
             </ul>
           </div>
           <div>
             <h5 class="${FOOT_H5}">Tentang</h5>
             <ul class="[&>li+li]:mt-2">
-              <li><a class="${FOOT_LINK}" href="#">Tentang SEPHORREAL</a></li>
-              <li><a class="${FOOT_LINK}" href="#">Karier</a></li>
-              <li><a class="${FOOT_LINK}" href="#">Syarat &amp; ketentuan</a></li>
-              <li><a class="${FOOT_LINK}" href="#">Kebijakan privasi</a></li>
+              <li><a class="${FOOT_LINK}" href="${link("pages/info.html#tentang")}">Tentang SEPHORREAL</a></li>
+              <li><a class="${FOOT_LINK}" href="${link("pages/info.html#karier")}">Karier</a></li>
+              <li><a class="${FOOT_LINK}" href="${link("pages/info.html#syarat")}">Syarat &amp; ketentuan</a></li>
+              <li><a class="${FOOT_LINK}" href="${link("pages/info.html#privasi")}">Kebijakan privasi</a></li>
             </ul>
           </div>
         </div>
