@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS cart_items (
 
 -- ------------------------------------------------------------
 -- 6. TABEL PESANAN
+-- Status maju otomatis: berhasil -> (30 detik) diproses -> (30 detik) selesai
 -- ------------------------------------------------------------
 CREATE SEQUENCE IF NOT EXISTS order_number_seq START 1;
 
@@ -89,8 +90,7 @@ CREATE TABLE IF NOT EXISTS orders (
     order_number VARCHAR(20) NOT NULL UNIQUE
         DEFAULT ('SPR-' || LPAD(nextval('order_number_seq')::text, 6, '0')),
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    status VARCHAR(10) NOT NULL DEFAULT 'berhasil'
-        CHECK (status IN ('berhasil', 'diproses', 'selesai')),
+    status VARCHAR(10) NOT NULL DEFAULT 'berhasil',
     subtotal NUMERIC(14,2) NOT NULL CHECK (subtotal >= 0),
     total NUMERIC(14,2) NOT NULL CHECK (total >= 0),
     recipient_name VARCHAR(100) NOT NULL,
@@ -98,7 +98,8 @@ CREATE TABLE IF NOT EXISTS orders (
     recipient_address VARCHAR(200),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     processed_at TIMESTAMPTZ,
-    completed_at TIMESTAMPTZ
+    completed_at TIMESTAMPTZ,
+    CONSTRAINT orders_status_check CHECK (status IN ('berhasil', 'diproses', 'selesai'))
 );
 
 CREATE TABLE IF NOT EXISTS order_items (
@@ -111,6 +112,14 @@ CREATE TABLE IF NOT EXISTS order_items (
     harga NUMERIC(14,2) NOT NULL CHECK (harga >= 0),
     qty INTEGER NOT NULL CHECK (qty > 0)
 );
+
+-- Untuk database yang tabel orders-nya sudah ada: kembalikan default dan
+-- aturan status ke tiga status (CREATE TABLE di atas tidak mengubah tabel lama)
+ALTER TABLE orders ALTER COLUMN status SET DEFAULT 'berhasil';
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_status_check;
+ALTER TABLE orders ADD CONSTRAINT orders_status_check
+    CHECK (status IN ('berhasil', 'diproses', 'selesai'));
+
 
 -- ------------------------------------------------------------
 -- 7. INDEKS DAN VALIDASI TAMBAHAN PRODUK
