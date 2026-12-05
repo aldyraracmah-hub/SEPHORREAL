@@ -440,6 +440,14 @@ var SR = (function (w) {
     SR.loadOrders().then(function () { if ($('list')) draw(true); }, function (e) {
       if ($('list')) { draw(true); $('list').insertAdjacentHTML('afterbegin', '<p role="alert" class="mb-5">' + esc(e.status === 404 ? 'API pesanan belum tersedia. Riwayat belum dapat ditampilkan.' : e.message) + '</p>'); }
     });
+    var seq = routeSeq, timer = setInterval(function () {
+      if (seq !== routeSeq || !$('list')) return clearInterval(timer);
+      SR.loadOrders().then(function () {
+        if (seq !== routeSeq || !$('list')) return;
+        draw();
+        if (SR.getOrders().every(function (o) { return o.status === 'selesai'; })) clearInterval(timer);
+      }, function () {});
+    }, POLL_MS);
   }
 
   /* ---------- DETAIL PESANAN ---------- */
@@ -511,6 +519,16 @@ var SR = (function (w) {
     SRApi.getOrder(id).then(function (r) { if (!$('content')) return; order = r.order; draw(); }, function (e) {
       if ($('content')) $('content').textContent = e.status === 404 ? 'Pesanan tidak ditemukan atau bukan milik akunmu.' : e.message;
     });
+    var seq = routeSeq, timer = setInterval(function () {
+      if (seq !== routeSeq || !$('content') || (order && order.status === 'selesai')) return clearInterval(timer);
+      SRApi.getOrder(id).then(function (r) {
+        if (seq !== routeSeq || !$('content')) return;
+        var changed = !order || r.order.status !== order.status;
+        order = r.order;
+        if (changed) draw();
+        if (order.status === 'selesai') clearInterval(timer);
+      }, function () {});
+    }, POLL_MS);
   }
   /* ---------- TAMBAH PRODUK ---------- */
   function viewJual() {
@@ -751,7 +769,7 @@ var SR = (function (w) {
     if (hd && !hd.children.length) hd.innerHTML = '<header class="border-b-2 border-black bg-white"><div class="mx-auto flex h-[68px] max-w-[1280px] items-center justify-between px-4 lg:px-5"><a href="index.html" class="font-display text-[22px] font-bold uppercase tracking-[-0.02em]">SEPHORREAL</a><nav class="flex items-center gap-5 font-display text-[12px] font-semibold uppercase tracking-[0.12em]"><a class="hover:opacity-60" href="' + shop + '">Belanja</a><a class="hover:opacity-60" href="#/riwayat">Riwayat</a><a class="hover:opacity-60" href="#/profil">Akun</a></nav></div></header>';
     if (ft && !ft.children.length) ft.innerHTML = '<footer class="border-t-2 border-black bg-black px-4 py-8 text-center text-[13px] text-gray-300">SEPHORREAL · website belanja fiktif. Tidak ada pembayaran, tidak ada pengiriman.</footer>';
   });
-  var routeSeq = 0;
+  var routeSeq = 0, POLL_MS = 4000; // cek status pesanan tiap 4 detik
   function route() {
     var seq = ++routeSeq;
     if (SRApi.isLoggedIn() && !SR.currentUser()) {
