@@ -202,6 +202,7 @@ WHERE deskripsi IS NULL OR deskripsi = '';
 -- ------------------------------------------------------------
 -- 10. PEMERIKSAAN HASIL
 -- ------------------------------------------------------------
+--untuk ngecek tabel apa aja yg tersedia di database ini
 SELECT table_name
 FROM information_schema.tables
 WHERE table_schema = 'public'
@@ -250,3 +251,8 @@ JOIN cart_items ci ON ci.cart_id = c.id
 JOIN produk p ON p.id = ci.product_id
 WHERE u.role IN ('pembeli', 'penjual')
 ORDER BY c.updated_at DESC;
+
+--nampilin akun yg tercatat
+SELECT id, name, email, role, phone, address
+FROM users
+ORDER BY id;
