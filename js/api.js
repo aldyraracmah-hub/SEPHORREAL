@@ -66,6 +66,12 @@
     changePassword: function (o, n) { return request('POST', '/api/auth/password', { oldPassword: o, newPassword: n }); },
     getOrders: function () { return request('GET', '/api/orders'); },
     getOrder: function (id) { return request('GET', '/api/orders/' + encodeURIComponent(id)); },
+    checkout: function (kodes) {
+      return request('POST', '/api/orders', { kode_produk: kodes }).then(function (r) {
+        w.SRApi.refreshCount().catch(function () {});
+        return r;
+      });
+    },
     getCart: function () { return cartCall('GET', ''); },
     add: function (kode, qty) { return cartCall('POST', '', { kode_produk: kode, qty: qty || 1 }); },
     setQty: function (kode, qty) { return cartCall('PATCH', '/' + encodeURIComponent(kode), { qty: qty }); },
