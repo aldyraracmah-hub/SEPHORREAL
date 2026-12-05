@@ -19,6 +19,7 @@ app.use(express.json({ limit: '2mb' })); // foto produk dikirim sebagai base64
 
 app.use('/api/auth', require('./routes-auth'));
 app.use('/api/cart', require('./routes-cart'));
+app.use('/api/orders', require('./routes-orders'));
 
 app.use('/api/produk', require('./routes-produk'));
 app.use('/api/kategori', require('./routes-kategori'));
