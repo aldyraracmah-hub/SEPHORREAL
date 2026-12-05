@@ -8,7 +8,7 @@ const router = express.Router();
 // Bentuk data produk yang dikirim ke front-end.
 //  - id          = kode_produk (dipakai keranjang & katalog)
 //  - kategori    = nama kategori huruf kecil (untuk filter katalog)
-//  - id_kategori / nama_kategori / deskripsi = dipakai halaman admin & detail produk
+//  - id_kategori / nama_kategori / deskripsi = dipakai halaman penjual & detail produk
 const SELECT = `SELECT p.kode_produk AS id, p.kode_produk, p.nama, p.merek,
                        LOWER(k.nama_kategori) AS kategori, k.nama_kategori, p.id_kategori,
                        p.harga, p.diskon, p.stok, p.deskripsi, p.gambar,
@@ -53,7 +53,7 @@ function validasiProduk(b, { fotoWajib }) {
   return { data: { nama, merek, deskripsi, harga, stok, diskon, gambar } };
 }
 
-// Cari id kategori dari id angka (admin) atau dari nama (halaman penjual di akun.html)
+// Cari id kategori dari id angka atau dari nama (halaman penjual di akun.html)
 async function cariKategori(b) {
   if (b.id_kategori !== undefined && b.id_kategori !== '') {
     const r = await db.query('SELECT id FROM kategori WHERE id = $1', [Number(b.id_kategori) || 0]);
@@ -122,7 +122,7 @@ router.post('/', requireAuth, requirePenjual, async (req, res) => {
     const idKategori = await cariKategori(b);
     if (!idKategori) return res.status(400).json({ error: 'Kategori tidak valid.' });
 
-    // Kode produk boleh diisi admin (contoh: mk-08); kalau kosong dibuat otomatis
+    // Kode produk boleh diisi penjual (contoh: mk-08); kalau kosong dibuat otomatis
     let kode = String(b.kode_produk || '').trim().toLowerCase();
     if (kode) {
       if (!/^[a-z0-9][a-z0-9-]{1,29}$/.test(kode))
@@ -159,7 +159,7 @@ router.put('/:kode', requireAuth, requirePenjual, async (req, res) => {
     const d = v.data;
     const r = await c.query(
       `UPDATE produk
-          SET nama = $3, merek = $4, harga = $5, stok = $6, diskon = $7, deskripsi = $8,
+          SET nama = $3, merek = $4, harga = $5, stok = $6, diskon = $7, deskripsi = COALESCE($8, deskripsi),
               id_kategori = $9, gambar = COALESCE(NULLIF($10, ''), gambar)
         WHERE kode_produk = $1 AND ${BOLEH_KELOLA}
         RETURNING id`,
