@@ -6,11 +6,13 @@
   const products = Array.isArray(window.PRODUK) ? window.PRODUK : [];
   let selection = [];
   let total = 0;
+  let lastOrderId = '';
+  let done = false;
+  const STATUS_LABEL = { berhasil: 'Checkout Berhasil', diproses: 'Sedang Diproses', selesai: 'Selesai' };
 
   try { selection = JSON.parse(sessionStorage.getItem(SELECTION_KEY) || '[]'); } catch (_) { selection = []; }
   if (!Array.isArray(selection)) selection = [];
 
-  // Cocokkan data pilihan dengan data produk utama agar harga memakai harga terbaru.
   const items = selection.map(item => {
     const product = products.find(p => p.id === item.id && (!item.nama || p.nama === item.nama));
     const qty = Math.max(1, Math.floor(Number(item.qty) || 1));
@@ -35,7 +37,7 @@
       const info = document.createElement('div');
       const name = document.createElement('p'); name.className = 'text-sm font-bold leading-5'; name.textContent = item.nama;
       const brand = document.createElement('p'); brand.className = 'mt-1 text-xs text-gray-500'; brand.textContent = item.merek;
-      const qty = document.createElement('p'); qty.className = 'mt-2 text-xs text-[#a04468]'; qty.textContent = `Jumlah: ${item.qty}`;
+      const qty = document.createElement('p'); qty.className = 'mt-2 text-xs text-gray-500'; qty.textContent = `Jumlah: ${item.qty}`;
       info.append(name, brand, qty);
       const price = document.createElement('strong'); price.className = 'text-sm whitespace-nowrap'; price.textContent = rupiah(item.subtotal);
       row.append(img, info, price); list.append(row);
@@ -43,7 +45,11 @@
   }
 
   $('confirm-checkout').addEventListener('click', async () => {
-    if (!items.length) return;
+    if (!items.length || done) return;
+    const button = $('confirm-checkout');
+    const original = button.innerHTML;
+    button.disabled = true;
+    button.textContent = 'Memproses pesanan…';
     try {
       const user = await SRSave.verify();
       if (!user) {
@@ -51,13 +57,34 @@
         window.location.href = SRSave.loginUrl;
         return;
       }
-      // Naomi menyediakan API transaksi; sampai tersedia jangan tampilkan sukses palsu.
-      alert('Checkout belum tersedia: API pesanan belum terhubung. Keranjangmu tetap tersimpan.');
+
+      const data = await SRSave.save(items.map(item => item.id));
+      showSuccess(data.order);
     } catch (error) {
       alert(error.message);
       if (error.status === 401) window.location.href = SRSave.loginUrl;
+      else if (error.status === 400 || error.status === 409) window.location.href = 'keranjang.html';
+    } finally {
+      if (!done) { button.disabled = false; button.innerHTML = original; }
     }
   });
+
+  function showSuccess(order) {
+    done = true;
+    lastOrderId = order.id;
+    $('order-number').textContent = order.id;
+    $('success-total').textContent = rupiah(order.total);
+    $('success-count').textContent = order.items.reduce((sum, item) => sum + item.qty, 0);
+    $('success-status').textContent = STATUS_LABEL[order.status] || order.status;
+    try { sessionStorage.removeItem(SELECTION_KEY); } catch (_) {}
+    $('success-overlay').classList.add('show');
+    document.body.style.overflow = 'hidden';
+    celebrate();
+  }
+
+  function leave() {
+    window.location.href = 'konfirmasi.html?no=' + encodeURIComponent(lastOrderId);
+  }
 
   function celebrate() {
     const colors = ['#242424', '#555555', '#eeeeee', '#d6d6d6', '#ffffff'];
@@ -69,9 +96,8 @@
     }
   }
 
-  // [RIWAYAT] Tombol "Selesai" membuka riwayat checkout (cadangan: beranda bila simpan-pesanan.js belum dimuat).
-  $('finish-button').addEventListener('click', () => { window.location.href = window.SRSave ? SRSave.historyUrl : '../index.html'; });
+  $('finish-button').addEventListener('click', leave);
 
-  $('success-overlay').addEventListener('click', event => { if (event.target === $('success-overlay')) { $('success-overlay').classList.remove('show'); document.body.style.overflow = ''; } });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape' && $('success-overlay').classList.contains('show')) { $('success-overlay').classList.remove('show'); document.body.style.overflow = ''; } });
+  $('success-overlay').addEventListener('click', event => { if (event.target === $('success-overlay') && done) leave(); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && done) leave(); });
 })();
