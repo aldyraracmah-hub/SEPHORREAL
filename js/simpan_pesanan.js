@@ -5,7 +5,7 @@
   w.SRSave = {
     isLoggedIn: function () { return !!(w.SRApi && w.SRApi.isLoggedIn()); },
     verify: function () { return w.SRApi.me(); },
-    save: function () { return Promise.reject(new Error('API checkout belum tersedia. Pesanan belum disimpan.')); },
+    save: function (kodes) { return w.SRApi.checkout(kodes); },
     loginUrl: root + 'akun.html#/login',
     historyUrl: root + 'akun.html#/riwayat'
   };
