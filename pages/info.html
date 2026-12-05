@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Informasi | SEPHORREAL</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="../js/tailwind-config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: Inter, Arial, sans-serif; }
+    h1, h2 { font-family: 'Space Grotesk', Arial, sans-serif; }
+    section:target { outline: 2px solid #0a0a0a; outline-offset: 10px; }
+    html { scroll-behavior: smooth; }
+  </style>
+</head>
+<body data-page="info" class="bg-white text-black antialiased">
+  <div id="site-header"></div>
+
+  <main class="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6">
+    <h1 class="text-4xl font-bold uppercase sm:text-5xl">Informasi</h1>
+    <p class="mt-3 text-gray-700">SEPHORREAL adalah toko kecantikan <strong>simulasi</strong> yang dibuat untuk tugas praktikum. Tidak ada pembayaran dan tidak ada pengiriman sungguhan.</p>
+
+    <div class="mt-12 space-y-14">
+      <section id="cara-pemesanan">
+        <h2 class="text-2xl font-bold uppercase">Cara pemesanan</h2>
+        <ol class="mt-3 list-decimal space-y-1 pl-5 text-gray-700">
+          <li>Buat akun atau masuk sebagai pembeli.</li>
+          <li>Pilih produk di katalog lalu tekan tambah ke keranjang.</li>
+          <li>Buka keranjang, centang produk yang ingin dibeli, lalu tekan checkout.</li>
+          <li>Periksa ringkasan, lalu tekan Konfirmasi Pesanan.</li>
+          <li>Nomor pesanan muncul dan tersimpan di riwayat checkout akunmu.</li>
+        </ol>
+      </section>
+
+      <section id="pengiriman">
+        <h2 class="text-2xl font-bold uppercase">Pengiriman</h2>
+        <p class="mt-3 text-gray-700">Gratis ongkir untuk semua pesanan. Karena ini simulasi, tidak ada barang yang dikirim ke alamatmu.</p>
+      </section>
+
+      <section id="pengembalian">
+        <h2 class="text-2xl font-bold uppercase">Pengembalian</h2>
+        <p class="mt-3 text-gray-700">Tidak ada barang fisik, sehingga tidak ada proses pengembalian. Stok produk akan berkurang setiap kali checkout berhasil.</p>
+      </section>
+
+      <section id="kontak">
+        <h2 class="text-2xl font-bold uppercase">Hubungi kami</h2>
+        <p class="mt-3 text-gray-700">Kami kelompok mahasiswa Ilmu Komputer yang membuat proyek ini untuk mata kuliah Pemrograman Web.</p>
+      </section>
+
+      <section id="tentang">
+        <h2 class="text-2xl font-bold uppercase">Tentang SEPHORREAL</h2>
+        <p class="mt-3 text-gray-700">Toko kecantikan fiktif dengan katalog makeup, skincare, rambut, parfum, dan perawatan tubuh. Dibangun dengan HTML, Tailwind CSS, JavaScript, Express, dan PostgreSQL.</p>
+      </section>
+
+      <section id="karier">
+        <h2 class="text-2xl font-bold uppercase">Karier</h2>
+        <p class="mt-3 text-gray-700">Belum ada lowongan. SEPHORREAL adalah proyek tugas kuliah, bukan perusahaan sungguhan.</p>
+      </section>
+
+      <section id="syarat">
+        <h2 class="text-2xl font-bold uppercase">Syarat &amp; ketentuan</h2>
+        <p class="mt-3 text-gray-700">Gunakan website ini hanya untuk keperluan demonstrasi. Jangan memasukkan data pribadi yang sensitif.</p>
+      </section>
+
+      <section id="privasi">
+        <h2 class="text-2xl font-bold uppercase">Kebijakan privasi</h2>
+        <p class="mt-3 text-gray-700">Kata sandi disimpan dalam bentuk hash (bcrypt), bukan teks asli. Data akun dan pesanan hanya dapat dibuka oleh pemilik akunnya.</p>
+      </section>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="../js/api.js"></script>
+  <script src="../js/components.js" data-root="../"></script>
+</body>
+</html>
