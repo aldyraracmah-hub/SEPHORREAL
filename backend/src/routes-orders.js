@@ -33,6 +33,26 @@ function toOrder(o, items) {
   };
 }
 
+// Status pesanan maju otomatis berdasarkan waktu checkout:
+//   berhasil --(30 detik)--> diproses --(30 detik)--> selesai
+// Dihitung dari created_at, jadi tidak perlu timer di server dan tidak hilang
+// kalau server restart. Dipanggil setiap kali pesanan dibaca.
+const JEDA_DETIK = 30;
+async function advanceOrders(client, userId) {
+  await client.query(
+    `UPDATE orders
+        SET status = 'diproses', processed_at = created_at + ($2::int * INTERVAL '1 second')
+      WHERE user_id = $1 AND status = 'berhasil'
+        AND created_at + ($2::int * INTERVAL '1 second') <= NOW()`,
+    [userId, JEDA_DETIK]);
+  await client.query(
+    `UPDATE orders
+        SET status = 'selesai', completed_at = created_at + ($2::int * INTERVAL '1 second')
+      WHERE user_id = $1 AND status = 'diproses'
+        AND created_at + ($2::int * INTERVAL '1 second') <= NOW()`,
+    [userId, JEDA_DETIK * 2]);
+}
+
 // Ambil pesanan milik user (client = koneksi / pool)
 async function fetchOrders(client, userId, orderNumber) {
   const params = [userId];
@@ -50,6 +70,7 @@ async function fetchOrders(client, userId, orderNumber) {
 // READ semua: GET /api/orders  ->  { orders: [...] }
 router.get('/', async (req, res) => {
   try {
+    await advanceOrders(db, req.user.id);
     res.json({ orders: await fetchOrders(db, req.user.id) });
   } catch (e) { send(res, e); }
 });
@@ -59,6 +80,7 @@ router.get('/', async (req, res) => {
 // jadi pesanan milik orang lain selalu "tidak ditemukan".
 router.get('/:nomor', async (req, res) => {
   try {
+    await advanceOrders(db, req.user.id);
     const [order] = await fetchOrders(db, req.user.id, req.params.nomor);
     if (!order) throw fail(404, 'Pesanan tidak ditemukan.');
     res.json({ order });
