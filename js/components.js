@@ -166,10 +166,19 @@
 
   // Sesi diverifikasi di server; indikator keranjang tidak memakai cache akun lain.
   if (window.SRApi) {
+    // Sembunyikan ajakan "Buat akun" (banner atas & blok footer) selama sudah login.
+    // Langsung dicek dari token (tanpa menunggu server) dan dicek ulang setiap login/logout.
+    const syncSignup = () => {
+      const masuk = SRApi.isLoggedIn();
+      document.querySelectorAll('[data-signup]').forEach((el) => { el.style.display = masuk ? 'none' : ''; });
+    };
+    syncSignup();
+    window.addEventListener('sr:auth', syncSignup);
+
     SRApi.setCount(0);
     SRApi.me().then(function (user) {
+      syncSignup();
       if (!user) return;
-      document.querySelectorAll('[data-signup]').forEach(function (el) { el.remove(); });
       return SRApi.refreshCount();
     }).catch(function () { SRApi.setCount(0); });
   }
