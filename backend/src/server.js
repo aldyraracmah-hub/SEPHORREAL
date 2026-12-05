@@ -22,7 +22,6 @@ app.use('/api/cart', require('./routes-cart'));
 app.use('/api/orders', require('./routes-orders'));
 
 app.use('/api/produk', require('./routes-produk'));
-app.use('/api/kategori', require('./routes-kategori'));
 
 // dan folder database TIDAK boleh bisa diunduh lewat browser.
 const ROOT = path.join(__dirname, '..', '..');
