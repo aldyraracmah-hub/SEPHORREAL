@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Konfirmasi Pesanan | SEPHORREAL</title>
+
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="../js/tailwind-config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    body { font-family: Inter, Arial, sans-serif; }
+    h1, h2, h3, button { font-family: 'Space Grotesk', Arial, sans-serif; }
+    .hard { box-shadow: 6px 6px 0 0 #000; }
+    .pop { animation: pop .45s cubic-bezier(.2, .8, .2, 1) both; }
+    @keyframes pop { 0% { transform: scale(.96); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }
+    @media (prefers-reduced-motion: reduce) { .pop { animation: none; } }
+  </style>
+</head>
+
+<body data-page="konfirmasi" class="bg-white text-black antialiased">
+  <div id="site-header"></div>
+
+  <main class="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 lg:py-14">
+    <p id="loading" class="py-20 text-center text-gray-500">Memuat pesanan…</p>
+
+    <div id="error" class="hidden border-2 border-dashed border-black px-6 py-14 text-center" role="alert">
+      <h1 class="text-3xl font-bold uppercase">Pesanan tidak ditemukan</h1>
+      <p id="error-text" class="mx-auto mt-3 max-w-md text-gray-700"></p>
+      <a href="../akun.html#/riwayat" class="mt-7 inline-flex h-[52px] items-center border-2 border-black bg-black px-8 font-display text-[13px] font-semibold uppercase tracking-[0.14em] text-white hover:bg-white hover:text-black">Buka riwayat checkout</a>
+    </div>
+
+    <div id="content" class="hidden">
+      <!-- Langkah -->
+      <ol class="mb-8 flex flex-wrap gap-x-8 gap-y-2 font-display text-[12px] font-semibold uppercase tracking-[0.12em]">
+        <li>✓ Ringkasan</li><li>✓ Konfirmasi</li><li>✓ Selesai</li>
+      </ol>
+
+      <!-- Banner sukses -->
+      <section class="pop hard border-2 border-black bg-black p-6 text-white sm:p-8" role="status">
+        <p class="font-display text-[12px] font-semibold uppercase tracking-[0.2em] text-gray-300">Pesanan terkonfirmasi</p>
+        <h1 class="mt-2 text-[clamp(32px,6vw,60px)] font-bold uppercase leading-[0.98]">Terima kasih,<br><span id="who">pembeli</span>!</h1>
+        <p class="mt-3 max-w-xl text-[15px] text-gray-300">Pesananmu sudah tersimpan di database. Ini simulasi: tidak ada pembayaran dan tidak ada barang yang dikirim.</p>
+      </section>
+
+      <div class="mt-10 grid gap-10 lg:grid-cols-[1.4fr_1fr]">
+        <!-- Barang -->
+        <section class="border-2 border-black p-5 sm:p-7">
+          <h2 class="mb-2 text-2xl font-bold uppercase">Barang pesanan</h2>
+          <ul id="items" class="divide-y-2 divide-dashed divide-black border-y-2 border-dashed border-black"></ul>
+          <div class="mt-6 grid gap-6 sm:grid-cols-2">
+            <div>
+              <h3 class="text-lg font-bold uppercase">Penerima</h3>
+              <p id="r-name" class="mt-1 font-medium"></p>
+              <p id="r-phone" class="text-gray-700"></p>
+              <p id="r-address" class="text-gray-700"></p>
+            </div>
+            <div>
+              <h3 class="text-lg font-bold uppercase">Pembayaran</h3>
+              <p class="mt-1 font-medium">Simulasi</p>
+              <p class="text-gray-700">Tidak ada uang yang ditarik.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Ringkasan -->
+        <aside class="h-fit border-2 border-black p-5 sm:p-7">
+          <p class="text-sm text-gray-700">Nomor pesanan</p>
+          <p id="order-id" class="break-all text-3xl font-bold uppercase"></p>
+          <p id="order-date" class="mt-1 text-sm text-gray-700"></p>
+
+          <div class="mt-5">
+            <span id="status-badge" class="inline-flex items-center gap-2 border-2 border-black px-3 py-1 font-display text-[12px] font-semibold uppercase tracking-[0.08em]"></span>
+          </div>
+
+          <dl class="mt-6 space-y-2 border-y-2 border-black py-4 text-sm">
+            <div class="flex justify-between"><dt class="text-gray-700">Jumlah barang</dt><dd id="qty"></dd></div>
+            <div class="flex justify-between"><dt class="text-gray-700">Subtotal</dt><dd id="subtotal"></dd></div>
+            <div class="flex justify-between"><dt class="text-gray-700">Ongkos kirim</dt><dd>Gratis</dd></div>
+          </dl>
+          <div class="mt-4 flex items-baseline justify-between">
+            <span class="font-display text-sm font-semibold uppercase tracking-[0.1em]">Total harga</span>
+            <span id="total" class="font-display text-2xl font-bold"></span>
+          </div>
+
+          <div class="mt-7 grid gap-3">
+            <a id="detail-link" href="../akun.html#/riwayat" class="inline-flex h-[52px] items-center justify-center border-2 border-black bg-black px-6 font-display text-[13px] font-semibold uppercase tracking-[0.14em] text-white hover:bg-white hover:text-black">Lihat status pesanan</a>
+            <a href="../akun.html#/riwayat" class="inline-flex h-[52px] items-center justify-center border-2 border-black bg-white px-6 font-display text-[13px] font-semibold uppercase tracking-[0.14em] hover:bg-black hover:text-white">Riwayat checkout</a>
+            <a href="kategori.html?c=semua" class="text-center text-xs font-semibold underline underline-offset-4">Belanja lagi</a>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/components.js" data-root="../"></script>
+  <script src="../js/konfirmasi.js"></script>
+</body>
+</html>
